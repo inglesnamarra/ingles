@@ -98,7 +98,7 @@ if(pasta&&meus.length)add(B('🏆 Treinar seus conhecimentos',()=>treinar(meus),
 const filhos=[...new Set(pasta?caminhos().filter(c=>c!==pasta&&dentro(c,pasta)).map(c=>pasta+'/'+c.slice(pasta.length+1).split('/')[0]):caminhos().filter(c=>categoria(c)===cat).map(naCat).filter(Boolean))];
 const fase=d=>card(d.split('/').pop(),emojiDe(d),progresso(x=>dentro(x,d)),()=>ir(()=>pasta=d),()=>formulario(d));
 if(!pasta&&cat===2){const NL=['Iniciante','Básico','Intermediário','Avançado','Fluente'],grupos={};
- filhos.forEach(d=>{let ms=db.itens.filter(i=>dentro(i.caminho,d)).map(i=>+(i.modulo||1));if(!ms.length)ms=db.materias.filter(m=>dentro(m.caminho,d)&&+m.modulo>0).map(m=>+m.modulo);const n=Math.min(5,Math.max(1,ms.length?Math.min(...ms):1));(grupos[n]=grupos[n]||[]).push(d)});
+ filhos.forEach(d=>{const ms=[...db.itens,...db.materias].filter(x=>dentro(x.caminho,d)).map(x=>+x.modulo||1);const n=Math.min(5,Math.max(1,...ms));(grupos[n]=grupos[n]||[]).push(d)});
  const ns=Object.keys(grupos).map(Number).sort((a,b)=>a-b),feito=n=>grupos[n].every(d=>progresso(x=>dentro(x,d))===1),atualN=nivelAberto??ns.find(n=>!feito(n))??ns.at(-1);
  ns.forEach(n=>{const aberto=ns.filter(x=>x<n).every(feito),ex=aberto&&n===atualN;
   add(B(`${!aberto?'🔒':feito(n)?'✅':'📚'} ${NL[n-1]} ${ex?'▲':'▼'}`,()=>{if(aberto){nivelAberto=ex?-1:n;render()}},aberto?'':'#64748B'));
