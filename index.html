@@ -38,7 +38,7 @@ const CATS=['Gramática','Pronúncia','Listen','Vocabulário','Cotidiano'],NIVEI
 const ler=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 const gravar=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let db=ler('db',{materias:[],itens:[]}),feitos=new Set(ler('feitos',[])),dias=new Set(ler('dias',[])),nivel=ler('nivel',0);
-let pasta='',cat=null,tela='',mod=null,fechado=false,limpar=()=>{};
+let nivelAberto=null,pasta='',cat=null,tela='',mod=null,fechado=false,limpar=()=>{};
 const app=document.getElementById('app');
 function h(tag,a={},...f){const e=document.createElement(tag);for(const k in a){if(k.startsWith('on'))e[k]=a[k];else e.setAttribute(k,a[k])}e.append(...f.flat().filter(x=>x!=null&&x!==false));return e}
 const B=(t,fn,cor,cls)=>h('button',{onclick:fn,style:cor?'background:'+cor:'',class:cls||''},t);
@@ -56,15 +56,21 @@ const partes=i=>i.ingles.split('→').map(x=>x.trim());
 const liberado=i=>!db.itens.some(o=>o.caminho===i.caminho&&+(o.modulo||1)<+(i.modulo||1)&&!feitos.has(chave(o)));
 const caminhos=()=>[...db.materias,...db.itens].map(x=>x.caminho).filter(c=>c!=='_ATUALIZACAO'&&!CATS.includes(c));
 const NOMES={irregular:'🌀',past:'⏪',phrasal:'🧩',modal:'🔑',speech:'⚡',casa:'🏠',cozinha:'🍳',quarto:'🛏️',banheiro:'🚿',sala:'🛋️',escola:'🏫',trabalho:'💼',restaurante:'🍽️',igreja:'⛪',hotel:'🏨',padaria:'🥖','açougue':'🥩',mercado:'🛒','farmácia':'💊',hospital:'🏥','trânsito':'🚦',pessoas:'🤝',informa:'🗺️',ajuda:'🆘'};
-const emojiDe=(c,pad)=>db.materias.find(m=>m.caminho===c&&m.emoji)?.emoji||pad||Object.entries(NOMES).find(([k])=>c.split('/').pop().toLowerCase().includes(k))?.[1]||'⭐';
+const ICONES=['📖','🌅','🏖️','🐶','✈️','🎂','🌳','🚲','🍕','🏰','🎸','🌙','⚽','🎁','🚂','🐱','⛺','🎨','🌧️','🚀','🍎','🐠','🎈','🏔️'];
+const historia=c=>ICONES[Math.max(0,[...new Set(caminhos().filter(x=>x.startsWith('Histórias/')).map(naCat))].sort().indexOf(c))%ICONES.length];
+const emojiDe=(c,pad)=>db.materias.find(m=>m.caminho===c&&m.emoji)?.emoji||pad||(c.startsWith('Histórias/')?historia(c):null)||Object.entries(NOMES).find(([k])=>c.split('/').pop().toLowerCase().includes(k))?.[1]||'⭐';
 const textoDe=c=>{const t=db.materias.find(m=>m.caminho===c&&m.texto)?.texto||'';return /^(Peça à IA|Adicione o conteúdo)/.test(t)?'':t};
 const progresso=f=>{const k=[...db.itens.filter(i=>f(i.caminho)).map(chave),...db.materias.filter(m=>f(m.caminho)&&m.caminho.startsWith('Histórias/')).map(m=>m.caminho)];return k.length?k.filter(x=>feitos.has(x)).length/k.length:0};
 function registrar(k){feitos.add(k);dias.add(hoje());gravar('feitos',[...feitos]);gravar('dias',[...dias])}
 
-let voz=0;
-function falar(t,vel=1,fim,marca){speechSynthesis.cancel();const id=++voz;const partesT=t.split('→');partesT.forEach((p,n)=>{const u=new SpeechSynthesisUtterance(p);u.lang='en-US';u.rate=vel;if(marca)u.onboundary=e=>id===voz&&marca(e.charIndex,e.charLength||0);if(fim&&n===partesT.length-1)u.onend=()=>id===voz&&fim();speechSynthesis.speak(u)})}
+let voz=0,sotaque=ler('sotaque','en-US'),vozNome=ler('voz','');
+const vozes=()=>speechSynthesis.getVoices().filter(v=>v.lang.replace('_','-')===sotaque);
+speechSynthesis.getVoices();
+function falar(t,vel=1,fim,marca){speechSynthesis.cancel();const id=++voz;const partesT=t.split('→');partesT.forEach((p,n)=>{const u=new SpeechSynthesisUtterance(p);u.lang=sotaque;const escolhida=vozes().find(v=>v.voiceURI===vozNome);if(escolhida)u.voice=escolhida;u.rate=vel;if(marca)u.onboundary=e=>id===voz&&marca(e.charIndex,e.charLength||0);if(fim&&n===partesT.length-1)u.onend=()=>id===voz&&fim();speechSynthesis.speak(u)})}
 const parar=()=>{voz++;speechSynthesis.cancel()};
 
+const EXEMPLO="Hello! Let's practice English together.";
+function escolherVoz(){const lista=vozes();const caixa=modal(h('h1',{},'Toque para ouvir e escolher'),lista.length?lista.map(v=>B((v.voiceURI===vozNome?'✓ ':'')+v.name,()=>{vozNome=v.voiceURI;gravar('voz',vozNome);falar(EXEMPLO);caixa.remove();escolherVoz()},v.voiceURI===vozNome?'#16A34A':'')):h('p',{},'Nenhuma voz encontrada. Feche e tente de novo.'),B('Pronto',()=>caixa.remove(),'#64748B'))}
 function card(nome,emoji,p,clicar,longo){let t,foi=false;const solta=()=>clearTimeout(t);
 return h('div',{class:'card row',onclick:()=>{if(!foi)clicar()},onpointerdown:()=>{foi=false;if(longo)t=setTimeout(()=>{foi=true;longo()},600)},onpointerup:solta,onpointerleave:solta,onpointercancel:solta},
 h('div',{class:'ic'},emoji),h('div',{class:'g'},h('b',{},nome),h('div',{class:'bar'},h('i',{style:`width:${p*100}%`})),h('small',{},p===1?'Concluído ✓':Math.round(p*100)+'% concluído')),h('small',{},'›'))}
@@ -76,7 +82,7 @@ const ir=fn=>{fn();mod=null;fechado=false;render();scrollTo(0,0)};
 
 function render(){
 app.replaceChildren();const add=(...x)=>app.append(...x.filter(Boolean));
-if(tela==='config'){add(topo('Configurações'),B('➕ Novo card',()=>formulario(null,false)),B('➕ Novo tópico',()=>formulario(null,true)),B('🔔 Lembrete diário no calendário',lembrete),B('🔄 Sincronizar',()=>sincronizar(true)),h('p',{},'Para renomear, segure o dedo sobre um card.'));return}
+if(tela==='config'){add(topo('Configurações'),B('➕ Novo card',()=>formulario(null,false)),B('➕ Novo tópico',()=>formulario(null,true)),B('🌎 Sotaque: '+(sotaque==='en-US'?'americano':'britânico'),()=>{sotaque=sotaque==='en-US'?'en-GB':'en-US';vozNome='';gravar('sotaque',sotaque);gravar('voz','');falar(EXEMPLO);render()},'#0284C7'),B('🗣️ Escolher voz',escolherVoz),B('▶ Testar voz',()=>falar(EXEMPLO),'#16A34A'),B('🔔 Lembrete diário no calendário',lembrete),B('🔄 Sincronizar',()=>sincronizar(true)),h('p',{},'Para renomear, segure o dedo sobre um card.'));return}
 if(!pasta&&cat===null){let n=0,d=new Date();if(!dias.has(hoje(d)))d.setDate(d.getDate()-1);while(dias.has(hoje(d))){n++;d.setDate(d.getDate()-1)}
  add(h('div',{class:'row'},h('h1',{class:'g'},'Inglês Na Marra'),B('🔥 '+n,()=>calendario(new Date()),'#334155'),B('⚙️',()=>ir(()=>tela='config'),'#334155')));
  CATS.forEach((c,i)=>add(card(c,emojiDe(c,['📘','🗣️','🎧','🎒','☀️'][i]),progresso(x=>categoria(x)===i),()=>ir(()=>cat=i))));return}
@@ -90,7 +96,14 @@ const atual=mod??diretos.filter(i=>liberado(i)&&!feitos.has(chave(i))).map(i=>+(
 const meus=db.itens.filter(i=>dentro(i.caminho,pasta)&&liberado(i)&&(i.caminho!==pasta||+(i.modulo||1)===atual));
 if(pasta&&meus.length)add(B('🏆 Treinar seus conhecimentos',()=>treinar(meus),'#16A34A'));
 const filhos=[...new Set(pasta?caminhos().filter(c=>c!==pasta&&dentro(c,pasta)).map(c=>pasta+'/'+c.slice(pasta.length+1).split('/')[0]):caminhos().filter(c=>categoria(c)===cat).map(naCat).filter(Boolean))];
-filhos.forEach(d=>add(card(d.split('/').pop(),emojiDe(d),progresso(x=>dentro(x,d)),()=>ir(()=>pasta=d),()=>formulario(d))));
+const fase=d=>card(d.split('/').pop(),emojiDe(d),progresso(x=>dentro(x,d)),()=>ir(()=>pasta=d),()=>formulario(d));
+if(!pasta&&cat===2){const NL=['Iniciante','Básico','Intermediário','Avançado','Fluente'],grupos={};
+ filhos.forEach(d=>{let ms=db.itens.filter(i=>dentro(i.caminho,d)).map(i=>+(i.modulo||1));if(!ms.length)ms=db.materias.filter(m=>dentro(m.caminho,d)&&+m.modulo>0).map(m=>+m.modulo);const n=Math.min(5,Math.max(1,ms.length?Math.min(...ms):1));(grupos[n]=grupos[n]||[]).push(d)});
+ const ns=Object.keys(grupos).map(Number).sort((a,b)=>a-b),feito=n=>grupos[n].every(d=>progresso(x=>dentro(x,d))===1),atualN=nivelAberto??ns.find(n=>!feito(n))??ns.at(-1);
+ ns.forEach(n=>{const aberto=ns.filter(x=>x<n).every(feito),ex=aberto&&n===atualN;
+  add(B(`${!aberto?'🔒':feito(n)?'✅':'📚'} ${NL[n-1]} ${ex?'▲':'▼'}`,()=>{if(aberto){nivelAberto=ex?-1:n;render()}},aberto?'':'#64748B'));
+  if(ex)grupos[n].forEach(d=>add(fase(d)))})}
+else filhos.forEach(d=>add(fase(d)));
 mods.forEach(m=>{const g=diretos.filter(i=>+(i.modulo||1)===m),aberto=g.every(liberado),ex=mods.length<2||aberto&&m===atual&&!fechado;
  if(mods.length>1)add(B(`${!aberto?'🔒':g.every(i=>feitos.has(chave(i)))?'✅':'📚'} Módulo ${m} ${ex?'▲':'▼'}`,()=>{if(!aberto)return;if(m===atual)fechado=!fechado;else{mod=m;fechado=false}render()},aberto?'':'#64748B'));
  if(ex)g.forEach(i=>add(item(i)))})}
