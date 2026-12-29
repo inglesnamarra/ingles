@@ -38,7 +38,7 @@ const CATS=['Gramática','Pronúncia','Listen','Vocabulário','Cotidiano'],NIVEI
 const ler=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 const gravar=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let db=ler('db',{materias:[],itens:[]}),feitos=new Set(ler('feitos',[])),dias=new Set(ler('dias',[])),nivel=ler('nivel',0);
-let nivelAberto=null,pasta='',cat=null,tela='',mod=null,fechado=false,limpar=()=>{};
+let admin=false,tudo=ler('tudo',false),grupo='',nivelAberto=null,pasta='',cat=null,tela='',mod=null,fechado=false,limpar=()=>{};
 const app=document.getElementById('app');
 function h(tag,a={},...f){const e=document.createElement(tag);for(const k in a){if(k.startsWith('on'))e[k]=a[k];else e.setAttribute(k,a[k])}e.append(...f.flat().filter(x=>x!=null&&x!==false));return e}
 const B=(t,fn,cor,cls)=>h('button',{onclick:fn,style:cor?'background:'+cor:'',class:cls||''},t);
@@ -53,7 +53,7 @@ const categoria=c=>{const r=c.split('/')[0];return cotid(c)||r==='Cotidiano'?4:r
 const dentro=(c,b)=>!b||(c===b||c.startsWith(b+'/'))&&!(b==='Vocabulário'&&cotid(c));
 const chave=i=>i.id||i.caminho+'|'+i.ingles;
 const partes=i=>i.ingles.split('→').map(x=>x.trim());
-const liberado=i=>!db.itens.some(o=>o.caminho===i.caminho&&+(o.modulo||1)<+(i.modulo||1)&&!feitos.has(chave(o)));
+const liberado=i=>tudo||!db.itens.some(o=>o.caminho===i.caminho&&+(o.modulo||1)<+(i.modulo||1)&&!feitos.has(chave(o)));
 const caminhos=()=>[...db.materias,...db.itens].map(x=>x.caminho).filter(c=>c!=='_ATUALIZACAO'&&!CATS.includes(c));
 const NOMES={irregular:'🌀',past:'⏪',phrasal:'🧩',modal:'🔑',speech:'⚡',casa:'🏠',cozinha:'🍳',quarto:'🛏️',banheiro:'🚿',sala:'🛋️',escola:'🏫',trabalho:'💼',restaurante:'🍽️',igreja:'⛪',hotel:'🏨',padaria:'🥖','açougue':'🥩',mercado:'🛒','farmácia':'💊',hospital:'🏥','trânsito':'🚦',pessoas:'🤝',informa:'🗺️',ajuda:'🆘'};
 const ICONES=['📖','🌅','🏖️','🐶','✈️','🎂','🌳','🚲','🍕','🏰','🎸','🌙','⚽','🎁','🚂','🐱','⛺','🎨','🌧️','🚀','🍎','🐠','🎈','🏔️'];
@@ -82,7 +82,7 @@ const ir=fn=>{fn();mod=null;fechado=false;render();scrollTo(0,0)};
 
 function render(){
 app.replaceChildren();const add=(...x)=>app.append(...x.filter(Boolean));
-if(tela==='config'){add(topo('Configurações'),B('➕ Novo card',()=>formulario(null,false)),B('➕ Novo tópico',()=>formulario(null,true)),B('🌎 Sotaque: '+(sotaque==='en-US'?'americano':'britânico'),()=>{sotaque=sotaque==='en-US'?'en-GB':'en-US';vozNome='';gravar('sotaque',sotaque);gravar('voz','');falar(EXEMPLO);render()},'#0284C7'),B('🗣️ Escolher voz',escolherVoz),B('▶ Testar voz',()=>falar(EXEMPLO),'#16A34A'),B('🔔 Lembrete diário no calendário',lembrete),B('🔄 Sincronizar',()=>sincronizar(true)),h('p',{},'Para renomear, segure o dedo sobre um card.'));return}
+if(tela==='config'){configuracoes(add);return}
 if(!pasta&&cat===null){let n=0,d=new Date();if(!dias.has(hoje(d)))d.setDate(d.getDate()-1);while(dias.has(hoje(d))){n++;d.setDate(d.getDate()-1)}
  add(h('div',{class:'row'},h('h1',{class:'g'},'Inglês Na Marra'),B('🔥 '+n,()=>calendario(new Date()),'#334155'),B('⚙️',()=>ir(()=>tela='config'),'#334155')));
  CATS.forEach((c,i)=>add(card(c,emojiDe(c,['📘','🗣️','🎧','🎒','☀️'][i]),progresso(x=>categoria(x)===i),()=>ir(()=>cat=i))));return}
@@ -96,11 +96,11 @@ const atual=mod??diretos.filter(i=>liberado(i)&&!feitos.has(chave(i))).map(i=>+(
 const meus=db.itens.filter(i=>dentro(i.caminho,pasta)&&liberado(i)&&(i.caminho!==pasta||+(i.modulo||1)===atual));
 if(pasta&&meus.length)add(B('🏆 Treinar seus conhecimentos',()=>treinar(meus),'#16A34A'));
 const filhos=[...new Set(pasta?caminhos().filter(c=>c!==pasta&&dentro(c,pasta)).map(c=>pasta+'/'+c.slice(pasta.length+1).split('/')[0]):caminhos().filter(c=>categoria(c)===cat).map(naCat).filter(Boolean))];
-const fase=d=>card(d.split('/').pop(),emojiDe(d),progresso(x=>dentro(x,d)),()=>ir(()=>pasta=d),()=>formulario(d));
+const fase=d=>card(d.split('/').pop(),emojiDe(d),progresso(x=>dentro(x,d)),()=>ir(()=>pasta=d),admin?()=>formulario(d):null);
 if(!pasta&&cat===2){const NL=['Iniciante','Básico','Intermediário','Avançado','Fluente'],grupos={};
  filhos.forEach(d=>{const ms=[...db.itens,...db.materias].filter(x=>dentro(x.caminho,d)).map(x=>+x.modulo||1);const n=Math.min(5,Math.max(1,...ms));(grupos[n]=grupos[n]||[]).push(d)});
  const ns=Object.keys(grupos).map(Number).sort((a,b)=>a-b),feito=n=>grupos[n].every(d=>progresso(x=>dentro(x,d))===1),atualN=nivelAberto??ns.find(n=>!feito(n))??ns.at(-1);
- ns.forEach(n=>{const aberto=ns.filter(x=>x<n).every(feito),ex=aberto&&n===atualN;
+ ns.forEach(n=>{const aberto=tudo||ns.filter(x=>x<n).every(feito),ex=aberto&&n===atualN;
   add(B(`${!aberto?'🔒':feito(n)?'✅':'📚'} ${NL[n-1]} ${ex?'▲':'▼'}`,()=>{if(aberto){nivelAberto=ex?-1:n;render()}},aberto?'':'#64748B'));
   if(ex)grupos[n].forEach(d=>add(fase(d)))})}
 else filhos.forEach(d=>add(fase(d)));
@@ -158,19 +158,37 @@ for(let d=1;d<=new Date(y,m+1,0).getDate();d++){const s=hoje(new Date(y,m,d)),ok
 const muda=k=>()=>{caixa.remove();calendario(new Date(y,m+k,1))};
 const caixa=modal(h('div',{class:'row'},B('◀',muda(-1)),h('b',{class:'g',style:'text-align:center'},`${m+1}/${y}`),B('▶',muda(1))),h('div',{class:'cal'},cel),h('div',{},`✅ Estudados: ${est} · ❌ Ausentes: ${aus}`),B('Fechar',()=>caixa.remove()))}
 
-function lembrete(){const hora=prompt('Que horas? (ex.: 19:00)','19:00');if(!/^\d{1,2}:\d{2}$/.test(hora||''))return;const [H,M]=hora.split(':');
+function lembrete(hora){if(!/^\d{1,2}:\d{2}$/.test(hora||''))return;const [H,M]=hora.split(':');
 const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//InglesNaMarra//PT','BEGIN:VEVENT','UID:estudo@inglesnamarra','DTSTAMP:20260101T000000Z',`DTSTART:${hoje().replaceAll('-','')}T${H.padStart(2,'0')}${M}00`,'DURATION:PT15M','RRULE:FREQ=DAILY','SUMMARY:Estudar inglês 🔥','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Estudar inglês','TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
 location.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(ics)}
 
-function formulario(alvo,topico){const nome=h('input',{placeholder:'Nome'}),texto=h('textarea',{placeholder:'Explicação ou história'}),senha=h('input',{placeholder:'Senha de administrador',type:'password'});
-nome.value=alvo?alvo.split('/').pop():'';senha.value=ler('senha','');
+const VERSAO=13,WEB='https://inglesnamarra.github.io/ingles',DRIVE='https://drive.google.com/file/d/1qodxbncD30bMhTHXsxhPp0LkDayqsYOK/view?usp=drivesdk';
+const postar=async p=>{try{return await(await fetch(URL_P,{method:'POST',body:JSON.stringify(p)})).text()}catch(e){return 'Sem conexão. Tente novamente.'}};
+const whats=a=>location.href='https://wa.me/5532991533066?text='+encodeURIComponent(`Olá! ${a}\n\nCelular: ${navigator.userAgent}\nVersão do app: web ${VERSAO}\n\nMinha mensagem: `);
+const compartilhar=(text,url)=>{if(navigator.share)navigator.share({text,url}).catch(()=>{});else prompt('Copie o link:',url)};
+function configuracoes(add){
+ const g=(id,t,...f)=>add(B(`${t} ${grupo===id?'▲':'▼'}`,()=>{grupo=grupo===id?'':id;render()},'#334155'),...(grupo===id?f:[]));
+ add(topo('Configurações'));
+ g('att','🔄 Atualização',B('🔎 Buscar atualização',()=>sincronizar(true),'#0284C7'),B('⬇️ Instalar atualização',async()=>{try{await caches.delete('app')}catch(e){}location.reload()},'#16A34A'));
+ g('voz','🗣️ Vozes',B('🌎 Sotaque: '+(sotaque==='en-US'?'americano':'britânico'),()=>{sotaque=sotaque==='en-US'?'en-GB':'en-US';vozNome='';gravar('sotaque',sotaque);gravar('voz','');falar(EXEMPLO);render()}),B('Selecionar voz',escolherVoz),B('▶ Testar voz',()=>falar(EXEMPLO),'#16A34A'),B('⬇️ Baixar vozes',()=>alert('No iPhone: Ajustes > Acessibilidade > Conteúdo Falado > Vozes > Inglês.')));
+ const hora=h('input',{type:'time',value:ler('hora','19:00')});
+ g('lem','🔔 Lembretes',hora,B('Adicionar ao calendário',()=>{gravar('hora',hora.value);lembrete(hora.value)},'#16A34A'),h('small',{},'Para desligar, apague o evento no app Calendário.'));
+ g('comp','📤 Compartilhar app',B('🔗 APK (link do Drive)',()=>compartilhar('Baixe o Inglês Na Marra (Android)',DRIVE)),B('🌐 Versão web (iPhone)',()=>compartilhar('Inglês Na Marra',WEB),'#16A34A'));
+ add(B('🐞 Reportar problema',()=>whats('Quero reportar um problema no Inglês Na Marra.'),'#334155'),B('💬 Falar com o desenvolvedor',()=>whats('Quero falar sobre o Inglês Na Marra.'),'#334155'));
+ const senha=h('input',{type:'password',placeholder:'Senha'});
+ const alvo=h('select',{},[...new Set(caminhos().flatMap(c=>c.split('/').map((_,i,p)=>p.slice(0,i+1).join('/'))))].filter(c=>!CATS.includes(c)&&c!=='Histórias').sort().map(c=>h('option',{},c)));
+ g('adm','🔐 Administrador',...(!admin?[senha,B('Entrar',async()=>{const r=await postar({acao:'entrar',senha:senha.value});if(r!=='OK')return alert(r);gravar('senha',senha.value);admin=true;render()},'#16A34A')]:
+ [B('➕ Novo card',()=>formulario(null,false),'#16A34A'),B('➕ Novo tópico',()=>formulario(null,true),'#16A34A'),alvo,B('🗑️ Excluir card',async()=>{const c=alvo.value;if(!confirm(`Excluir "${c}" e tudo dentro dele, para todos os usuários?`))return;const r=await postar({acao:'excluir',caminho:c,senha:ler('senha','')});if(r!=='OK')return alert(r);await sincronizar();alert('Excluído.')},'#DC2626'),
+ B(tudo?'🔓 Módulos desbloqueados':'🔒 Desbloquear todos os módulos',()=>{tudo=!tudo;gravar('tudo',tudo);render()},'#D97706'),h('small',{},'Para renomear, segure o dedo sobre um card.'),B('Sair do administrador',()=>{admin=false;gravar('senha','');render()},'#64748B')]))}
+function formulario(alvo,topico){const nome=h('input',{placeholder:'Nome'}),texto=h('textarea',{placeholder:'Explicação ou história'}),senha={value:ler('senha','')};
+nome.value=alvo?alvo.split('/').pop():'';
 const pais=[...new Set(caminhos().flatMap(c=>c.split('/').map((_,i,p)=>p.slice(0,i+1).join('/'))))].filter(c=>!CATS.includes(c)&&c!=='Histórias').sort();
 const sel=!alvo&&h('select',{},(topico?pais:CATS).map(x=>h('option',{},x)));
 const PRE=['','Pronúncia/','Histórias/','Vocabulário/','Cotidiano/'];
-const caixa=modal(h('h1',{},alvo?'Editar nome':topico?'Novo tópico':'Novo card'),sel,nome,!alvo&&texto,senha,B('Salvar',async()=>{
+const caixa=modal(h('h1',{},alvo?'Editar nome':topico?'Novo tópico':'Novo card'),sel,nome,!alvo&&texto,B('Salvar',async()=>{
  const n=nome.value.trim();if(!n||/[\/|]/.test(n)||!senha.value)return alert('Preencha o nome (sem / ou |) e a senha.');
  if(CATS.includes(n)||n==='Histórias')return alert('Esse nome é reservado.');
- gravar('senha',senha.value);const p={senha:senha.value};
+ const p={senha:senha.value};
  if(alvo){const base=alvo.split('/').slice(0,-1).join('/');let novo=base?base+'/'+n:n;if(categoria(novo)!==categoria(alvo))novo=PRE[categoria(alvo)]+n;Object.assign(p,{acao:'renomear',caminho:alvo,novo})}
  else Object.assign(p,{acao:'criar',caminho:topico?sel.value+'/'+n:PRE[sel.selectedIndex]+n,texto:texto.value.trim()});
  try{const r=await(await fetch(URL_P,{method:'POST',body:JSON.stringify(p)})).text();if(r!=='OK')return alert(r);
